@@ -241,7 +241,9 @@ class ImmyBotClient:
             download = download or (method == "GET" and bool(_DOWNLOAD_PATH.search(path)))
         else:
             url = f"{self.base_url}/{path.lstrip('/')}"
-            write = False
+            # hand-written tools: every POST/PUT/PATCH/DELETE is a change (except the read-only syntax check)
+            write = (method != "GET" and not path.endswith("syntax-check")) or side_effect
+            strict_write = strict_write or write
         if json_body is not None:
             body = json_body
         http = self._http or _get_shared_http_client()
@@ -385,7 +387,7 @@ def _parse(resp: httpx.Response, path: str) -> Any:
     try:
         return resp.json()
     except ValueError:
-        return {"output": text[:20000]}
+        return {"output": text if path.startswith("/") else text[:20000]}  # spec-generated tools cap it themselves
 
 
 def _param_value(value: Any) -> Any:

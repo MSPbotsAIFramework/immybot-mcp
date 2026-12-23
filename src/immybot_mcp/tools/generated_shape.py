@@ -33,10 +33,7 @@ def _rows(data: Any) -> list | None:
 
 def shape(op: dict, kw: dict, data: Any) -> str | None:
     if op["name"] in SECRET_TOOLS:  # the one place a secret is returned as the vendor sent it
-        text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-        if len(text) > G.MAX_CHARS:
-            return json.dumps({"truncated": True, "partial": text[:G.MAX_CHARS], "note": "Cut at the size limit; ask for fewer rows with take and skip."}, ensure_ascii=False)
-        return text
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":"))  # never cut: a cut token or link is useless
     if isinstance(data, dict) and "content_base64" in data and "sha256" in data:  # a small file: whole, or the hash would not match
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if op["method"] != "GET" and not any(p["py"] in ("take", "page_size") for p in op["params"]):

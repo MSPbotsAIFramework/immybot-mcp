@@ -106,3 +106,50 @@ async def test_a_redirect_is_not_followed(upstream):
     with pytest.raises(api.ImmyBotError):
         await client.request("POST", "/api/v1/x", strict_write=True, json_body={})
     assert len(upstream.seen) == 1
+
+
+def _old_client(response):
+    seen = []
+
+    def handler(request):
+        if "oauth2" in request.url.path:
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        seen.append(request)
+        if isinstance(response, type) and issubclass(response, Exception):
+            raise response("boom", request=request)
+        return response
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return api.ImmyBotClient(api.ImmyBotCredentials("sub", "tid", "cid", "sec"), http), seen
+
+
+@pytest.mark.parametrize("method", ["post", "put"])
+@pytest.mark.parametrize(
+    "response",
+    [httpx.Response(500, json={}), httpx.Response(302), httpx.Response(200, text="<ok>", headers={"content-type": "text/plain"}), httpx.ReadTimeout],
+)
+def test_hand_written_change_with_unclear_result_is_not_retryable(method, response):
+    import asyncio
+
+    client, seen = _old_client(response)
+    with pytest.raises(api.ImmyBotError) as caught:
+        asyncio.run(getattr(client, method)("computers/1/reinventory"))
+    assert len(seen) == 1
+    assert "may already have been carried out" in caught.value.message
+    assert caught.value.retryable is False
+
+
+def test_hand_written_change_429_is_sent_once_and_retryable():
+    import asyncio
+
+    client, seen = _old_client(httpx.Response(429, json={}))
+    with pytest.raises(api.ImmyBotError) as caught:
+        asyncio.run(client.post("computers/1/reinventory"))
+    assert len(seen) == 1 and caught.value.retryable is True and "Not carried out" in caught.value.message
+
+
+def test_plain_text_answer_of_a_spec_path_is_not_cut():
+    import asyncio
+
+    client, _ = _old_client(httpx.Response(200, text="A" * 50000, headers={"content-type": "text/plain"}))
+    assert len(asyncio.run(client.request("GET", "/api/v1/x"))["output"]) == 50000

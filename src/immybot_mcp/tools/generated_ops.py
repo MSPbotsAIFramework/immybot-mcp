@@ -1,4 +1,5 @@
 """Generated from the vendor OpenAPI spec by t725 gen_tools.py, then reviewed (classes, effects, withheld fields)."""
+import re
 SPEC_VERSION = 'v1'
 # No live ImmyBot account has called these tools yet; their descriptions say so. Set to False once they have been tested.
 UNTESTED = True
@@ -15937,3 +15938,19 @@ OPS = [{'body': None,
   'path': '/api/v1/ephemeral-session/development/latest-ephemeral-binary',
   'summary': 'Downloads the latest development build of the ephemeral agent binary. Returns the file type, size and SHA-256, and '
              'the bytes when the file is small.'}]
+
+# Spec operations that are not tools at all (no OPS row): a stream, a websocket handshake or a browser redirect.
+EXCLUDED.update({
+    'GET /api/v1/application-locks/realtime-event-stream': 'server-sent event stream; does not end, cannot be returned as one answer',
+    'GET /api/v1/ephemeral-session/{ephemeralSessionId}/{agentInstanceId}/{providerAgentId}': 'websocket handshake for the agent, not an API call',
+    'GET /api/v1/scripts/language-service/{terminalId}/language': 'websocket to the script editor service',
+    'GET /auth/login': 'browser sign-in redirect, no API use',
+    'GET /auth/logout': 'browser sign-out redirect, no API use',
+})
+# Restricted reads that return script text (script bodies, ad-hoc run text, session logs with script text).
+_SCRIPT_NOTE = 'Returns script text (script bodies, run logs or script output); passwords and secrets are still withheld.'
+for _o in OPS:
+    if _o['cls'] == 'restricted_read' and _o['method'] == 'GET' and re.search(
+            r'^/api/v1/(scripts/(dx|search|local|global)|adhoc-script-runs/|maintenance-sessions/\{sessionId\}|maintenance-actions/\{actionId\}/logs|dynamic-provider-types)',
+            _o['path']):
+        EFFECTS.setdefault(_o['name'], _SCRIPT_NOTE)

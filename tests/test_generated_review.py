@@ -28,7 +28,7 @@ def test_counts_by_class():
 
 def test_every_changing_tool_says_what_it_changes():
     changing = [o for o in OPS if o["cls"] in ("write", "high_risk")]
-    assert set(EFFECTS) - set(EXCLUDED) == {o["name"] for o in changing}
+    assert {n for n in EFFECTS if BY.get(n, {}).get("cls") in ("write", "high_risk")} - set(EXCLUDED) == {o["name"] for o in changing}
     assert all(len(EFFECTS[o["name"]]) > 40 for o in changing)
 
 
@@ -246,6 +246,6 @@ def test_every_path_parameter_is_in_the_path():
 def test_secret_tools_return_long_strings_whole():
     name = next(iter(generated_shape.SECRET_TOOLS))
     op = BY[name]
-    long = "A" * 5000
+    long = "A" * 50000
     out = generated_shape.shape(op, {}, {"url": long})
     assert long in out
