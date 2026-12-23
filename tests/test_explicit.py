@@ -27,7 +27,8 @@ from immybot_mcp.__main__ import build_http_app
 from immybot_mcp.config import Settings
 from immybot_mcp.server import create_mcp_server
 from immybot_mcp.tools import explicit, generated as G
-from immybot_mcp.tools.generated_ops import OPS
+from immybot_mcp.tools.generated_ops import OPS, EXCLUDED
+OPS = [_o for _o in OPS if _o["name"] not in EXCLUDED]  # excluded ops are not registered
 
 OPEN = {explicit.HEADER: "1"}
 CREDS = {"X-Immybot-Instance-Subdomain": "acme", "X-Immybot-Tenant-Id": "tid", "X-Immybot-Client-Id": "cid", "X-Immybot-Client-Secret": "sec"}

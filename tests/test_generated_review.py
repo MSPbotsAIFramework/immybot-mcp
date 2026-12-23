@@ -10,7 +10,8 @@ from mcp.server.fastmcp import FastMCP
 
 from immybot_mcp import api_client as api
 from immybot_mcp.tools import explicit, generated, generated_shape
-from immybot_mcp.tools.generated_ops import EFFECTS, OPS
+from immybot_mcp.tools.generated_ops import EFFECTS, OPS, EXCLUDED
+OPS = [_o for _o in OPS if _o["name"] not in EXCLUDED]  # excluded ops are not registered
 
 BY = {o["name"]: o for o in OPS}
 READS = [op for op in OPS if op["cls"] == "read"]
@@ -19,7 +20,7 @@ ALL = ("read", "restricted_read", "write", "high_risk")
 
 def test_counts_by_class():
     counts = {c: sum(1 for o in OPS if o["cls"] == c) for c in ALL}
-    assert counts == {"read": 173, "restricted_read": 109, "write": 168, "high_risk": 126}
+    assert counts == {"read": 173, "restricted_read": 109, "write": 168, "high_risk": 125}
     assert sum(1 for o in OPS if o["method"] == "DELETE") == 41
     assert len({o["name"] for o in OPS}) == len(OPS)
     assert generated.SERVED == ("read", "restricted_read", "write", "high_risk")
@@ -27,7 +28,7 @@ def test_counts_by_class():
 
 def test_every_changing_tool_says_what_it_changes():
     changing = [o for o in OPS if o["cls"] in ("write", "high_risk")]
-    assert set(EFFECTS) == {o["name"] for o in changing}
+    assert set(EFFECTS) - set(EXCLUDED) == {o["name"] for o in changing}
     assert all(len(EFFECTS[o["name"]]) > 40 for o in changing)
 
 
@@ -155,9 +156,12 @@ SECRET = sorted(generated_shape.SECRET_TOOLS)
 
 
 def test_secret_tools_say_so_first_and_are_restricted_or_high_risk():
+    mcp = FastMCP("t")
+    generated.register(mcp, lambda: None, check_grant=explicit.opened)
+    TOOLS = {t.name: t for t in mcp._tool_manager.list_tools()}
     assert len(SECRET) == 24
     for name in SECRET:
-        assert BY[name]["summary"].startswith("Returns a password / secret in plain text")
+        assert TOOLS[name].description.startswith("Returns a password / secret in plain text.")
         assert BY[name]["cls"] in ("restricted_read", "high_risk")
     assert not [o["name"] for o in OPS if o["name"] not in SECRET and "plain text" in o["summary"]]
 
@@ -230,3 +234,18 @@ def test_actions_that_delete_or_overwrite_are_destructive():
     by = {t.name: t for t in mcp._tool_manager.list_tools()}
     assert by["immybot_v1_computers_update_notes"].annotations.destructiveHint is True
     assert by["immybot_v1_tenants_remove_parent_tenant"].annotations.destructiveHint is True
+
+
+def test_every_path_parameter_is_in_the_path():
+    import re
+    for op in OPS:
+        wires = {p["wire"] for p in op["params"] if p["loc"] == "path"}
+        assert wires == set(re.findall(r"\{(\w+)\}", op["path"])), op["name"]
+
+
+def test_secret_tools_return_long_strings_whole():
+    name = next(iter(generated_shape.SECRET_TOOLS))
+    op = BY[name]
+    long = "A" * 5000
+    out = generated_shape.shape(op, {}, {"url": long})
+    assert long in out

@@ -16,7 +16,8 @@ except ImportError:  # standalone fastmcp>=2 (async registry accessors)
     _V1 = False
 
 from immybot_mcp.tools import generated as G
-from immybot_mcp.tools.generated_ops import OPS
+from immybot_mcp.tools.generated_ops import OPS, EXCLUDED
+OPS = [_o for _o in OPS if _o["name"] not in EXCLUDED]  # excluded ops are not registered
 from immybot_mcp.api_client import ImmyBotClient, ImmyBotCredentials
 
 class _Calls(list):

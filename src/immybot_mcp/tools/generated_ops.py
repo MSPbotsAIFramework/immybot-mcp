@@ -3,30 +3,33 @@ SPEC_VERSION = 'v1'
 # No live ImmyBot account has called these tools yet; their descriptions say so. Set to False once they have been tested.
 UNTESTED = True
 # Response keys never returned: stored secrets, passwords, license keys and one-time links.
-SECRET_TOOLS = ['immybot_v1_billing_get_invoice_download_uri',
- 'immybot_v1_billing_manage_credit_cards',
- 'immybot_v1_computers_get_screen_share_url',
- 'immybot_v1_configurable_installers_download_installer',
- 'immybot_v1_configurable_installers_register_device',
- 'immybot_v1_configurable_installers_rekey_device',
- 'immybot_v1_licenses_dx_get',
- 'immybot_v1_licenses_get',
- 'immybot_v1_licenses_get_all',
- 'immybot_v1_licenses_get_download_url',
- 'immybot_v1_media_get_download_url',
- 'immybot_v1_media_get_global_download_url',
- 'immybot_v1_media_get_local_download_url',
- 'immybot_v1_personal_access_tokens_create',
- 'immybot_v1_provider_links_get_agent_bash_install_script',
- 'immybot_v1_provider_links_get_agent_bash_install_script__a4d02c',
- 'immybot_v1_provider_links_get_agent_executable_uri',
- 'immybot_v1_provider_links_get_agent_executable_uri_with__5a3c55',
- 'immybot_v1_provider_links_get_agent_power_shell_install__537d68',
- 'immybot_v1_provider_links_get_agent_power_shell_install_script',
- 'immybot_v1_provider_links_get_agent_provisioning_package_f5f8ef',
- 'immybot_v1_provider_links_get_agent_provisioning_package_uri',
- 'immybot_v1_software_get_download_url_for_global_software_version',
- 'immybot_v1_software_get_download_url_for_local_software_version']
+SECRET_TOOLS = {
+ 'immybot_v1_billing_get_invoice_download_uri': '[returns a download link in plain text]',
+ 'immybot_v1_billing_manage_credit_cards': '[returns a billing portal link in plain text]',
+ 'immybot_v1_computers_get_screen_share_url': '[returns a screen-share link in plain text]',
+ 'immybot_v1_configurable_installers_download_installer': '[returns an installer link or device key in plain text]',
+ 'immybot_v1_configurable_installers_register_device': '[returns an installer link or device key in plain text]',
+ 'immybot_v1_configurable_installers_rekey_device': '[returns an installer link or device key in plain text]',
+ 'immybot_v1_licenses_dx_get': '[returns a license value in plain text]',
+ 'immybot_v1_licenses_get': '[returns a license value in plain text]',
+ 'immybot_v1_licenses_get_all': '[returns a license value in plain text]',
+ 'immybot_v1_licenses_get_download_url': '[returns a license value in plain text]',
+ 'immybot_v1_media_get_download_url': '[returns a download link in plain text]',
+ 'immybot_v1_media_get_global_download_url': '[returns a download link in plain text]',
+ 'immybot_v1_media_get_local_download_url': '[returns a download link in plain text]',
+ 'immybot_v1_personal_access_tokens_create': '[returns a new personal access token in plain text]',
+ 'immybot_v1_provider_links_get_agent_bash_install_script': '[returns an agent install script with its install key in plain text]',
+ 'immybot_v1_provider_links_get_agent_bash_install_script__a4d02c': '[returns an agent install script with its install key in plain text]',
+ 'immybot_v1_provider_links_get_agent_executable_uri': '[returns an agent download link with an install key in plain text]',
+ 'immybot_v1_provider_links_get_agent_executable_uri_with__5a3c55': '[returns an agent download link with an install key in plain text]',
+ 'immybot_v1_provider_links_get_agent_power_shell_install__537d68': '[returns a secret in plain text]',
+ 'immybot_v1_provider_links_get_agent_power_shell_install_script': '[returns an agent install script with its install key in plain text]',
+ 'immybot_v1_provider_links_get_agent_provisioning_package_f5f8ef': '[returns an agent provisioning package link with an install key in plain text]',
+ 'immybot_v1_provider_links_get_agent_provisioning_package_uri': '[returns an agent provisioning package link with an install key in plain text]',
+ 'immybot_v1_software_get_download_url_for_global_software_version': '[returns a download link in plain text]',
+ 'immybot_v1_software_get_download_url_for_local_software_version': '[returns a download link in plain text]',
+}
+EXCLUDED = {'immybot_v1_users_invalidate_cache': 'spec path /api/v1/users/invalidate-cache has no {userId} placeholder although userId is a required path parameter; the user cannot be named (QA DROP)'}
 WRITE_KWARGS = {'strict_write': True}
 EMPTY_WRITE_UNKNOWN = True
 PAGING_PARAMS = (('take', 'skip'), ('page_size', 'page'))
@@ -1987,7 +1990,7 @@ OPS = [{'body': None,
   'oid': 'Billing.ManageCreditCards',
   'params': [],
   'path': '/api/v1/billing/credit-cards',
-  'summary': 'Returns a password / secret in plain text: generate a one-time URL the user can open to update credit-card details '
+  'summary': 'Generate a one-time URL the user can open to update credit-card details '
              'in Chargebee. Requests a hosted-page URL from Chargebee so the user can manage their payment methods without '
              'exposing card data to the ImmyBot backend. Throws if the instance has no `SubscriptionId` configured. The returned '
              'URL is short-lived and intended to be redirected…'},
@@ -2047,7 +2050,7 @@ OPS = [{'body': None,
               'type': 'string',
               'wire': 'invoiceId'}],
   'path': '/api/v1/billing/download-invoice',
-  'summary': 'Returns a password / secret in plain text: generate a one-time URL the user can use to download a specific invoice '
+  'summary': 'Generate a one-time URL the user can use to download a specific invoice '
              'PDF. Asks Chargebee for a short-lived URL scoped to the supplied `invoiceId` (which matches `Invoice.InvoiceId` '
              "from GetCustomerInformation) and the instance's customer + subscription. Throws if the instance has no "
              '`CustomerId` or `SubscriptionId` configured. Retu…'},
@@ -3661,7 +3664,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'providerLinkId'}],
   'path': '/api/v1/computers/{computerId}/provider-links/{providerLinkId}/screen-share-url',
-  'summary': 'Returns a password / secret in plain text: build a screen-share / remote-control URL for a computer at one of its '
+  'summary': 'Build a screen-share / remote-control URL for a computer at one of its '
              'provider links. The provider behind `providerLinkId` must implement `ISupportsScreenShare`; otherwise the action '
              'returns bad-request. Returns the URL ImmyBot generated together with any provider-level consent requirements '
              'derived from `RequireConsentForExternalSessionProvide…'},
@@ -4129,7 +4132,7 @@ OPS = [{'body': None,
   'oid': 'ConfigurableInstallers.RegisterDevice',
   'params': [],
   'path': '/api/v2/installers/register',
-  'summary': 'Returns a password / secret in plain text: registers a device using a v2 installer'},
+  'summary': 'Registers a device using a v2 installer'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: configDeviceID, configSerialNum, currentSerialNum, signature (* = required)',
            'kind': 'json',
@@ -4140,7 +4143,7 @@ OPS = [{'body': None,
   'oid': 'ConfigurableInstallers.RekeyDevice',
   'params': [],
   'path': '/api/v2/installers/rekey',
-  'summary': 'Returns a password / secret in plain text: issues a new device identity to an agent that detected it is a clone of '
+  'summary': 'Issues a new device identity to an agent that detected it is a clone of '
              'an existing device (same de…'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: script (* = required)',
@@ -5268,7 +5271,7 @@ OPS = [{'body': None,
               'type': 'string',
               'wire': 'groupSummary'}],
   'path': '/api/v1/licenses/dx',
-  'summary': 'Returns a password / secret in plain text: list licenses for a DevExtreme data grid using server-side load '
+  'summary': 'List licenses for a DevExtreme data grid using server-side load '
              "options. Returns a LoadResult shaped for DevExtreme's `DataSource` — paged, sorted, and grouped per the "
              '`loadOptions` query parameters bound from the request URL. Results are filtered by `ILicensesViewPermission` so '
              'the caller only sees licenses visible at their tenan…'},
@@ -5296,7 +5299,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'targetTenantId'}],
   'path': '/api/v1/licenses',
-  'summary': 'Returns a password / secret in plain text: list all licenses visible to the caller, optionally filtered to a '
+  'summary': 'List all licenses visible to the caller, optionally filtered to a '
              'specific tenant subtree. Returns licenses the caller is permitted to view (filtered by `ILicensesViewPermission` '
              'at the tenant level). When `targetTenantId` is supplied, the response is narrowed to licenses that apply to that '
              "tenant: global (tenant-less) licenses, the tenant's own li…"},
@@ -5330,7 +5333,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'licenseId'}],
   'path': '/api/v1/licenses/{licenseId}',
-  'summary': 'Returns a password / secret in plain text: fetch a single license by id. Filters the license query by '
+  'summary': 'Fetch a single license by id. Filters the license query by '
              "`ILicensesViewPermission` at the caller's tenant scope (the same filter the list routes use) and projects via "
              'Projection in a single query. Returns not-found when no license exists for the supplied id or the caller is not '
              'permitte…'},
@@ -5404,7 +5407,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'licenseId'}],
   'path': '/api/v1/licenses/{licenseId}/request-download',
-  'summary': 'Returns a password / secret in plain text: generate a short-lived signed URL for downloading a file-backed license '
+  'summary': 'Generate a short-lived signed URL for downloading a file-backed license '
              'blob. Resolves the license, verifies the caller has `ILicensesDownloadPermission` on its tenant scope, and returns '
              'an Azure Blob Storage SAS URL pointing at the file referenced by `LicenseValue`. Returns not-found when no license '
              'exists for the supplied id. The URL…'},
@@ -6894,7 +6897,7 @@ OPS = [{'body': None,
   'oid': 'Media.GetDownloadUrl',
   'params': [],
   'path': '/api/v1/media/requestFileDownloadUrl',
-  'summary': 'Returns a password / secret in plain text: media.GetDownloadUrl. **Requires permission:** `media:view`'},
+  'summary': 'Media.GetDownloadUrl. **Requires permission:** `media:view`'},
  {'body': None,
   'cls': 'read',
   'method': 'GET',
@@ -7150,7 +7153,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/media/local/{id}/download-url',
-  'summary': 'Returns a password / secret in plain text: media.GetLocalDownloadUrl. **Requires permission:** `media:view`'},
+  'summary': 'Media.GetLocalDownloadUrl. **Requires permission:** `media:view`'},
  {'body': None,
   'cls': 'read',
   'method': 'GET',
@@ -7341,7 +7344,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/media/global/{id}/download-url',
-  'summary': 'Returns a password / secret in plain text: media.GetGlobalDownloadUrl'},
+  'summary': 'Media.GetGlobalDownloadUrl'},
  {'body': None,
   'cls': 'read',
   'method': 'GET',
@@ -7814,7 +7817,7 @@ OPS = [{'body': None,
   'oid': 'PersonalAccessTokens.Create',
   'params': [],
   'path': '/api/v1/personal-access-tokens',
-  'summary': 'Returns a password / secret in plain text: personalAccessTokens.Create. **Requires permission:** '
+  'summary': 'PersonalAccessTokens.Create. **Requires permission:** '
              '`personal-access-tokens:create`'},
  {'body': None,
   'cls': 'high_risk',
@@ -9862,7 +9865,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/provisioning-package-uri',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentProvisioningPackageUri. **Requires permission:** '
+  'summary': 'ProviderLinks.GetAgentProvisioningPackageUri. **Requires permission:** '
              '`computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: targetExternalClientId* (* = required)',
@@ -9882,7 +9885,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/executable-uri',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentExecutableUri. **Requires permission:** '
+  'summary': 'ProviderLinks.GetAgentExecutableUri. **Requires permission:** '
              '`computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: onboardingOptions*, targetExternalClientId* (* = required)',
@@ -9902,7 +9905,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/executable-uri-with-onboarding',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentExecutableUriWithOnboardingOptions. **Requires '
+  'summary': 'ProviderLinks.GetAgentExecutableUriWithOnboardingOptions. **Requires '
              'permission:** `computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: onboardingOptions*, ppkgOptions, targetExternalClientId* (* = required)',
@@ -9922,7 +9925,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/provisioning-package-uri-with-onboarding',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentProvisioningPackageUriWithOnboardingOptions. '
+  'summary': 'ProviderLinks.GetAgentProvisioningPackageUriWithOnboardingOptions. '
              '**Requires permission:** `computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: platform, targetExternalClientId* (* = required)',
@@ -9942,7 +9945,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/powershell-install-script',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentPowerShellInstallScript. **Requires permission:** '
+  'summary': 'ProviderLinks.GetAgentPowerShellInstallScript. **Requires permission:** '
              '`computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: onboardingOptions*, platform, targetExternalClientId* (* = required)',
@@ -9962,7 +9965,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/powershell-install-script-with-onboarding',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentPowerShellInstallScriptWithOnboardingOptions. '
+  'summary': 'ProviderLinks.GetAgentPowerShellInstallScriptWithOnboardingOptions. '
              '**Requires permission:** `computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: platform, targetExternalClientId* (* = required)',
@@ -9982,7 +9985,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/bash-install-script',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentBashInstallScript. **Requires permission:** '
+  'summary': 'ProviderLinks.GetAgentBashInstallScript. **Requires permission:** '
              '`computers:manage`'},
  {'body': {'ct': 'application/json-patch+json',
            'desc': 'JSON object with fields: onboardingOptions*, platform, targetExternalClientId* (* = required)',
@@ -10002,7 +10005,7 @@ OPS = [{'body': None,
               'type': 'integer',
               'wire': 'id'}],
   'path': '/api/v1/provider-links/{id}/agents/bash-install-script-with-onboarding',
-  'summary': 'Returns a password / secret in plain text: providerLinks.GetAgentBashInstallScriptWithOnboardingOptions. '
+  'summary': 'ProviderLinks.GetAgentBashInstallScriptWithOnboardingOptions. '
              '**Requires permission:** `computers:manage`'},
  {'body': None,
   'cls': 'restricted_read',
@@ -12540,7 +12543,7 @@ OPS = [{'body': None,
               'type': 'string',
               'wire': 'semanticVersion'}],
   'path': '/api/v1/software/local/{softwareIdentifier}/versions/{semanticVersion}/request-download',
-  'summary': 'Returns a password / secret in plain text: mint a short-lived blob-storage SAS URL for downloading the local '
+  'summary': 'Mint a short-lived blob-storage SAS URL for downloading the local '
              "software version's installer. Returns a pre-signed Azure Blob Storage URL the caller can use to fetch the "
              'installer directly. Returns not-found when the version does not exist or has no blob attached, and fails with an '
              "unprocessable-entity problem when the version's installer type is not…"},
@@ -12760,7 +12763,7 @@ OPS = [{'body': None,
               'type': 'string',
               'wire': 'semanticVersion'}],
   'path': '/api/v1/software/global/{softwareIdentifier}/versions/{semanticVersion}/request-download',
-  'summary': 'Returns a password / secret in plain text: mint a short-lived blob-storage SAS URL for downloading the global '
+  'summary': 'Mint a short-lived blob-storage SAS URL for downloading the global '
              "software version's installer. Returns a pre-signed Azure Blob Storage URL the caller can use to fetch the "
              'installer directly. Returns not-found when the version does not exist or has no blob attached, and fails with an '
              "unprocessable-entity problem when the version's installer type is not…"},
@@ -15812,7 +15815,7 @@ OPS = [{'body': None,
               'type': 'string',
               'wire': 'id'}],
   'path': '/api/v2/installers/{id}/download',
-  'summary': 'Returns a password / secret in plain text: generates and returns the installer as a file download (exe, ppkg, iso, '
+  'summary': 'Generates and returns the installer as a file download (exe, ppkg, iso, '
              'ps1 or wsb). **Requires permission:** `computers:manage`'},
  {'body': None,
   'cls': 'restricted_read',

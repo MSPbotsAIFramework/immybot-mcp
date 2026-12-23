@@ -10,7 +10,8 @@ from mcp.server.fastmcp import FastMCP
 
 from immybot_mcp import api_client as api
 from immybot_mcp.tools import generated, generated_shape
-from immybot_mcp.tools.generated_ops import OPS
+from immybot_mcp.tools.generated_ops import OPS, EXCLUDED
+OPS = [_o for _o in OPS if _o["name"] not in EXCLUDED]  # excluded ops are not registered
 
 CHANGING = [o for o in OPS if o["cls"] in ("write", "high_risk")]
 ALL = ("read", "restricted_read", "write", "high_risk")
@@ -113,5 +114,5 @@ def test_descriptions_state_the_effect_and_not_tested():
     tools = {t.name: t for t in _APP._tool_manager.list_tools()}
     for op in CHANGING:
         d = tools[op["name"]].description
-        assert "[not yet tested with a live account]" in d and ("changes data" in d or "irreversibly change data" in d) and "confirm=true" not in d
+        assert "[not yet tested with a live account]" in d and (op["name"] in generated_shape.SECRET_TOOLS or "changes data" in d or "irreversibly change data" in d or "cannot be recalled" in d) and "confirm=true" not in d
     assert "restore" in tools["immybot_v1_computers_delete_computers"].description
