@@ -14,7 +14,9 @@
 """Async client for the ImmyBot REST API (v1) with Microsoft Entra client-credentials auth."""
 
 import asyncio
+import base64
 import hashlib
+import json
 import logging
 import re
 import time
@@ -94,14 +96,42 @@ def classify_status(status_code: int) -> tuple[str, bool]:
 
 
 class ImmyBotError(Exception):
-    def __init__(self, status_code: int, message: str):
+    """``write`` marks a failed change: it is never reported as retryable unless ImmyBot refused it with a 429."""
+
+    def __init__(self, status_code: int, message: str, *, write: bool = False, refused: bool | None = None):
         self.status_code = status_code
         self.message = message
+        self.write = write
+        # True when ImmyBot is known not to have changed anything (a refusal or a request never sent)
+        self.refused = refused
         super().__init__(f"ImmyBot API error {status_code}: {message}")
 
+    @property
+    def retryable(self) -> bool:
+        return classify_status(self.status_code)[1] and (not self.write or self.status_code == 429)
+
     def to_envelope(self) -> str:
-        code, retryable = classify_status(self.status_code)
-        return error_envelope(code, self.message, retryable)
+        return error_envelope(classify_status(self.status_code)[0], self.message, self.retryable)
+
+
+_NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+_RATE_LIMITED = "Not carried out: ImmyBot is rate limiting. Wait a moment, then send it again."
+
+
+def _write_error(status_code: int, *, sent: bool = True, detail: str = "") -> ImmyBotError:
+    """The error for a change that got no clear answer. It is sent once and never again."""
+    if not sent:
+        return ImmyBotError(0, "Could not connect to ImmyBot. The request was not sent.", write=True, refused=True)
+    what = f"ImmyBot answered HTTP {status_code}" if status_code else "ImmyBot did not answer"
+    if detail:
+        what += f" ({detail[:300]})"
+    return ImmyBotError(
+        status_code,
+        f"Result unknown: {what}. The change may already have been carried out. "
+        "Check in ImmyBot first; do not run it again before that.",
+        write=True,
+        refused=False,
+    )
 
 
 @dataclass(frozen=True)
@@ -191,9 +221,30 @@ class ImmyBotClient:
         params: dict[str, Any] | None = None,
         body: Any = None,
         read_timeout: float | None = None,
+        *,
+        json_body: Any = None,
+        headers: dict[str, str] | None = None,
+        content: str | None = None,
+        content_type: str | None = None,
+        form_body: dict[str, Any] | None = None,
+        multipart_body: dict[str, Any] | None = None,
+        strict_write: bool = False,
+        side_effect: bool = False,
+        download: bool = False,
+        **_unused: Any,
     ) -> Any:
+        """Generic call. Spec-generated tools pass the spec path ("/api/v1/...") and the keyword-only arguments;
+        a change made by them is sent once and only a clear answer confirms it."""
+        if path.startswith("/"):  # a spec path: absolute from the instance
+            url = f"{self.instance_url}{path}"
+            write = strict_write or side_effect
+            download = download or (method == "GET" and bool(_DOWNLOAD_PATH.search(path)))
+        else:
+            url = f"{self.base_url}/{path.lstrip('/')}"
+            write = False
+        if json_body is not None:
+            body = json_body
         http = self._http or _get_shared_http_client()
-        url = f"{self.base_url}/{path.lstrip('/')}"
         query = {k: _param_value(v) for k, v in (params or {}).items() if v is not None}
         timeout = httpx.Timeout(connect=5.0, read=read_timeout, write=10.0, pool=5.0) if read_timeout else None
         token = await self._access_token()
@@ -204,19 +255,29 @@ class ImmyBotClient:
             t0 = time.monotonic()
             resp: httpx.Response | None = None
             error: ImmyBotError | None = None
-            headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+            req_headers = {**(headers or {}), "Authorization": f"Bearer {token}", "Accept": "*/*" if download else "application/json"}
             try:
-                kwargs: dict[str, Any] = {"params": query, "headers": headers}
+                kwargs: dict[str, Any] = {"params": query, "headers": req_headers, "follow_redirects": False}
                 if body is not None:
                     kwargs["json"] = body
+                elif content is not None:
+                    kwargs["content"] = content.encode()
+                    if content_type:
+                        req_headers["Content-Type"] = content_type
+                elif form_body is not None:
+                    kwargs["data"] = {k: _param_value(v) for k, v in form_body.items() if v is not None}
+                elif multipart_body is not None:
+                    kwargs["data"], kwargs["files"] = _multipart(multipart_body)
                 if timeout is not None:
                     kwargs["timeout"] = timeout
                 resp = await http.request(method, url, **kwargs)
                 status = resp.status_code
-            except httpx.TimeoutException:
-                status, error = 0, ImmyBotError(0, f"Timed out calling ImmyBot ({method} {path})")
+            except httpx.TimeoutException as e:
+                status = 0
+                error = _write_error(0, sent=not isinstance(e, _NOT_SENT)) if write else ImmyBotError(0, f"Timed out calling ImmyBot ({method} {path})")
             except httpx.RequestError as e:
-                status, error = 0, ImmyBotError(0, f"Network error calling ImmyBot ({method} {path}): {type(e).__name__}")
+                status = 0
+                error = _write_error(0, sent=not isinstance(e, _NOT_SENT)) if write else ImmyBotError(0, f"Network error calling ImmyBot ({method} {path}): {type(e).__name__}")
 
             logger.info(
                 "immybot_api method=%s path=%s status=%s ms=%d attempt=%d",
@@ -231,7 +292,7 @@ class ImmyBotClient:
 
             # 429 is refused before processing, so any method may retry it; other
             # failures are retried only for reads, so a write never runs twice.
-            retryable = status == 429 or (method == "GET" and (status == 0 or status >= 500))
+            retryable = not write and (status == 429 or (method == "GET" and (status == 0 or status >= 500)))
             if retryable and attempt < _MAX_RETRIES:
                 delay = _retry_delay(resp, attempt)
                 if time.monotonic() - started + delay < _CALL_BUDGET_SECONDS:
@@ -241,9 +302,76 @@ class ImmyBotClient:
             if error is not None:
                 raise error
             assert resp is not None
+            if write:
+                return _written(resp, path, strict_write)
             if resp.status_code >= 400:
                 raise ImmyBotError(resp.status_code, _error_message(resp, path))
+            if 300 <= resp.status_code < 400:
+                raise ImmyBotError(resp.status_code, f"ImmyBot answered with a redirect (HTTP {resp.status_code}) instead of data.")
+            if download:
+                return _file(resp)
             return _parse(resp, path)
+
+
+def _written(resp: httpx.Response, path: str, strict: bool) -> Any:
+    """The outcome of a change sent once: confirmed only by a clear 2xx answer."""
+    status = resp.status_code
+    if status == 429:
+        raise ImmyBotError(429, _RATE_LIMITED, write=True, refused=True)
+    if status >= 500 or status == 408 or status < 200 or 300 <= status < 400:
+        raise _write_error(status, detail=_error_message(resp, path) if status >= 400 else "")
+    if status >= 400:
+        raise ImmyBotError(status, _error_message(resp, path), write=True, refused=True)
+    if strict:
+        if status == 204:
+            return {"no_content": True}  # tells an empty 204 (done) from an empty 200 (not a confirmation)
+        if resp.content:
+            try:
+                resp.json()
+            except ValueError:
+                raise _write_error(status, detail="the answer was not JSON")
+    return _parse(resp, path)
+
+
+_FILE_BYTES = 12000
+_DOWNLOAD_PATH = re.compile(r"/(export|download|latest-ephemeral-binary)$")
+
+
+def _file(resp: httpx.Response) -> dict[str, Any]:
+    """A downloaded file: its type, size and hash, and the bytes themselves when they are small."""
+    data = resp.content
+    out: dict[str, Any] = {
+        "content_type": resp.headers.get("content-type", ""),
+        "size_bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+    name = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)', resp.headers.get("content-disposition", ""))
+    if name:
+        out["filename"] = name.group(1)
+    if len(data) <= _FILE_BYTES:
+        out["content_base64"] = base64.b64encode(data).decode()
+    else:
+        out["content_omitted"] = f"The file is larger than {_FILE_BYTES} bytes, so only its size and hash are returned."
+    return out
+
+
+def _multipart(fields: dict[str, Any]) -> tuple[dict[str, str], dict[str, tuple[str, bytes, str]]]:
+    """Form fields and file parts. A `file` value is the base64 of the bytes (or {filename, content_type, content_base64})."""
+    data: dict[str, str] = {}
+    files: dict[str, tuple[str, bytes, str]] = {}
+    for key, value in fields.items():
+        if value is None:
+            continue
+        if key == "file":
+            meta = value if isinstance(value, dict) else {"content_base64": value}
+            try:
+                raw = base64.b64decode(str(meta.get("content_base64", "")), validate=True)
+            except ValueError as e:
+                raise ImmyBotError(400, "file must be base64 text", write=True, refused=True) from e
+            files[key] = (str(meta.get("filename") or "chunk"), raw, str(meta.get("content_type") or "application/octet-stream"))
+        else:
+            data[key] = json.dumps(value) if isinstance(value, (dict, list)) else _param_value(value)
+    return data, files
 
 
 def _parse(resp: httpx.Response, path: str) -> Any:
