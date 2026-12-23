@@ -315,6 +315,10 @@ class ImmyBotClient:
             return _parse(resp, path)
 
 
+# POST calls whose whole answer is a token, link or script as plain text: it is the result, not a sign of a stray page.
+_PLAIN_ANSWER = re.compile(r"^/api/v[12]/(installers/(register|rekey)$|media/requestFileDownloadUrl$|personal-access-tokens$|provider-links/[^/]+/agents/)")
+
+
 def _written(resp: httpx.Response, path: str, strict: bool) -> Any:
     """The outcome of a change sent once: confirmed only by a clear 2xx answer."""
     status = resp.status_code
@@ -327,7 +331,7 @@ def _written(resp: httpx.Response, path: str, strict: bool) -> Any:
     if strict:
         if status == 204:
             return {"no_content": True}  # tells an empty 204 (done) from an empty 200 (not a confirmation)
-        if resp.content:
+        if resp.content and not _PLAIN_ANSWER.search(path):
             try:
                 resp.json()
             except ValueError:

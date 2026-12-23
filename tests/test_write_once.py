@@ -153,3 +153,11 @@ def test_plain_text_answer_of_a_spec_path_is_not_cut():
 
     client, _ = _old_client(httpx.Response(200, text="A" * 50000, headers={"content-type": "text/plain"}))
     assert len(asyncio.run(client.request("GET", "/api/v1/x"))["output"]) == 50000
+
+
+def test_secret_post_with_plain_text_answer_is_returned():
+    import asyncio
+
+    client, _ = _old_client(httpx.Response(200, text="tok-123", headers={"content-type": "text/plain"}))
+    out = asyncio.run(client.request("POST", "/api/v1/personal-access-tokens", strict_write=True))
+    assert out == {"output": "tok-123"}

@@ -15950,7 +15950,7 @@ EXCLUDED.update({
 # Restricted reads that return script text (script bodies, ad-hoc run text, session logs with script text).
 _SCRIPT_NOTE = 'Returns script text (script bodies, run logs or script output); passwords and secrets are still withheld.'
 for _o in OPS:
-    if _o['cls'] == 'restricted_read' and _o['method'] == 'GET' and re.search(
-            r'^/api/v1/(scripts/(dx|search|local|global)|adhoc-script-runs/|maintenance-sessions/\{sessionId\}|maintenance-actions/\{actionId\}/logs|dynamic-provider-types)',
+    if _o['cls'] == 'restricted_read' and _o['method'] == 'GET' and not _o['path'].endswith(('/names', '/summaries')) and re.search(
+            r'^/api/v1/(scripts/(dx|search|local/\{|global/\{)|adhoc-script-runs/|maintenance-sessions/\{sessionId\}|maintenance-actions/\{actionId\}/logs|dynamic-provider-types)',
             _o['path']):
         EFFECTS.setdefault(_o['name'], _SCRIPT_NOTE)
