@@ -316,7 +316,11 @@ class ImmyBotClient:
 
 
 # POST calls whose whole answer is a token, link or script as plain text: it is the result, not a sign of a stray page.
-_PLAIN_ANSWER = re.compile(r"^/api/v[12]/(installers/(register|rekey)$|media/requestFileDownloadUrl$|personal-access-tokens$|provider-links/[^/]+/agents/)")
+_PLAIN_ANSWER = re.compile(r"^/api/v[12]/(installers/(register|rekey)$|media/requestFileDownloadUrl$|personal-access-tokens$|provider-links/[^/]+/agents/(executable-uri|provisioning-package-uri|powershell-install-script|bash-install-script)(-with-onboarding)?$)")
+
+
+def _looks_html(resp: httpx.Response) -> bool:
+    return "html" in resp.headers.get("content-type", "") or resp.text.lstrip()[:15].lower().startswith(("<!doctype", "<html"))
 
 
 def _written(resp: httpx.Response, path: str, strict: bool) -> Any:
@@ -331,6 +335,11 @@ def _written(resp: httpx.Response, path: str, strict: bool) -> Any:
     if strict:
         if status == 204:
             return {"no_content": True}  # tells an empty 204 (done) from an empty 200 (not a confirmation)
+        # scripts/run answers 202 with no body by design; the tool then finds the run itself and confirms it
+        if (not resp.content.strip() or resp.content.strip() == b"null") and not (status == 202 and path.strip("/") == "scripts/run"):
+            raise _write_error(status, detail="the answer was empty")
+        if resp.content and _looks_html(resp):
+            raise _write_error(status, detail="the answer was a web page, not JSON")
         if resp.content and not _PLAIN_ANSWER.search(path):
             try:
                 resp.json()

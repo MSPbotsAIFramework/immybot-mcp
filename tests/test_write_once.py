@@ -82,7 +82,7 @@ async def test_a_get_that_changes_state_is_sent_once(upstream):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("answer,ok", [(httpx.Response(204), True), (httpx.Response(200, json={"id": 1}), True),
-                                       (httpx.Response(200, text="<html>x</html>"), False), (httpx.Response(200, content=b""), None)])
+                                       (httpx.Response(200, text="<html>x</html>"), False), (httpx.Response(200, content=b""), False)])
 async def test_only_a_clear_answer_confirms_a_change(answer, ok):
     def handler(request):
         if "oauth2" in request.url.path:
@@ -161,3 +161,61 @@ def test_secret_post_with_plain_text_answer_is_returned():
     client, _ = _old_client(httpx.Response(200, text="tok-123", headers={"content-type": "text/plain"}))
     out = asyncio.run(client.request("POST", "/api/v1/personal-access-tokens", strict_write=True))
     assert out == {"output": "tok-123"}
+
+
+_PLAIN_WRITES = [
+    "/api/v1/provider-links/3/agents/install-on-computer/9",
+    "/api/v1/provider-links/3/agents/7/refresh-device-online-status",
+    "/api/v1/provider-links/3/agents/7/delete-offline-agent-from-computer",
+    "/api/v1/provider-links/3/agents/sync",
+]
+_SECRET_POSTS = [
+    "/api/v1/provider-links/3/agents/executable-uri",
+    "/api/v1/provider-links/3/agents/executable-uri-with-onboarding",
+    "/api/v1/provider-links/3/agents/provisioning-package-uri-with-onboarding",
+    "/api/v1/provider-links/3/agents/powershell-install-script",
+    "/api/v1/provider-links/3/agents/bash-install-script-with-onboarding",
+    "/api/v1/installers/register",
+    "/api/v1/personal-access-tokens",
+]
+
+
+@pytest.mark.parametrize("path", _PLAIN_WRITES)
+@pytest.mark.parametrize("response", [httpx.Response(200, text="OK", headers={"content-type": "text/plain"}), httpx.Response(200, text="<html>x</html>", headers={"content-type": "text/html"})])
+def test_provider_link_agent_writes_with_non_json_answer_are_unknown(path, response):
+    import asyncio
+
+    client, seen = _old_client(response)
+    with pytest.raises(api.ImmyBotError) as caught:
+        asyncio.run(client.request("POST", path, strict_write=True))
+    assert len(seen) == 1 and "may already have been carried out" in caught.value.message and caught.value.retryable is False
+
+
+@pytest.mark.parametrize("path", _SECRET_POSTS)
+def test_secret_posts_return_plain_text_but_html_is_unknown(path):
+    import asyncio
+
+    client, _ = _old_client(httpx.Response(200, text="tok-123", headers={"content-type": "text/plain"}))
+    assert asyncio.run(client.request("POST", path, strict_write=True)) == {"output": "tok-123"}
+    client, _ = _old_client(httpx.Response(200, text="<!doctype html><p>", headers={"content-type": "text/html"}))
+    with pytest.raises(api.ImmyBotError) as caught:
+        asyncio.run(client.request("POST", path, strict_write=True))
+    assert "may already have been carried out" in caught.value.message and caught.value.retryable is False
+
+
+@pytest.mark.parametrize("status", [200, 201, 202])
+@pytest.mark.parametrize("body", [b"", b"null"])
+def test_hand_written_change_with_empty_answer_is_unknown(status, body):
+    import asyncio
+
+    client, seen = _old_client(httpx.Response(status, content=body))
+    with pytest.raises(api.ImmyBotError) as caught:
+        asyncio.run(client.post("computers/1/reinventory"))
+    assert len(seen) == 1 and "may already have been carried out" in caught.value.message and caught.value.retryable is False
+
+
+def test_hand_written_change_204_is_done():
+    import asyncio
+
+    client, _ = _old_client(httpx.Response(204))
+    assert asyncio.run(client.post("computers/1/reinventory")) == {"no_content": True}

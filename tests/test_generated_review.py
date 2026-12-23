@@ -20,7 +20,7 @@ ALL = ("read", "restricted_read", "write", "high_risk")
 
 def test_counts_by_class():
     counts = {c: sum(1 for o in OPS if o["cls"] == c) for c in ALL}
-    assert counts == {"read": 173, "restricted_read": 109, "write": 168, "high_risk": 125}
+    assert counts == {"read": 173, "restricted_read": 100, "write": 164, "high_risk": 134}
     assert sum(1 for o in OPS if o["method"] == "DELETE") == 41
     assert len({o["name"] for o in OPS}) == len(OPS)
     assert generated.SERVED == ("read", "restricted_read", "write", "high_risk")
